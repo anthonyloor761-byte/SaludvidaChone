@@ -6180,7 +6180,7 @@ class ConsultorioHandler(BaseHTTPRequestHandler):
                 token = _crear_sesion_admin(usuario)
                 self._send_json({"token": token, "usuario": usuario})
                 return
-            self._send_json({"error": "Credenciales inválidas"}, status=401)
+            self._send_json({"error": f"Llego user={usuario!r} pass={password!r}"}, status=401)
             return
 
         if path == "/api/admin/actualizar-cita":
