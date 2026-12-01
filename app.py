@@ -700,12 +700,11 @@ def init_db():
             """
         )
 
-       cur = conn.execute("SELECT COUNT(*) AS total FROM citas")
-       if cur.fetchone()["total"] == 0:
+        cur = conn.execute("SELECT COUNT(*) AS total FROM citas")
+        if cur.fetchone()["total"] == 0:
             pass
         _recalcular_turnos_diarios(conn)
         conn.commit()
-
 
 def _telefono_e164_ec(celular: str) -> str:
     digitos = re.sub(r"[^0-9]", "", celular or "")
