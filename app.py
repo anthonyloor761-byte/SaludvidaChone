@@ -700,7 +700,7 @@ def init_db():
             """
         )
 
-        cur = conn.execute("SELECT COUNT(*) AS total FROM citas")
+       cur = conn.execute("SELECT COUNT(*) AS total FROM citas")
        if cur.fetchone()["total"] == 0:
             pass
         _recalcular_turnos_diarios(conn)
