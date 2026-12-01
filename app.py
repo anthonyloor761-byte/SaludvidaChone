@@ -5332,13 +5332,21 @@ DUENO_HTML_PAGE = r"""<!DOCTYPE html>
 
     const sel = document.getElementById('adminSelectCita');
     const prevCod = sel.value;
-    sel.innerHTML = citasCache.map(c =>
-      `<option value="${escapeHtml(c.codigo)}">${escapeHtml(etiquetaTurno(c))} • ${escapeHtml(c.codigo)} — ${escapeHtml(c.paciente)} (${escapeHtml(c.fecha)} ${escapeHtml(c.hora)})</option>`
-    ).join('');
-    if (prevCod && citasCache.some(c => c.codigo === prevCod)) {
-      sel.value = prevCod;
+    const pendientes = citasCache.filter(c => !['Atendida', 'No asistió', 'Cancelada'].includes(c.estado));
+
+    if (!pendientes.length) {
+      sel.innerHTML = '<option value="">Sin turnos pendientes</option>';
+      sel.value = '';
+    } else {
+      sel.innerHTML = pendientes.map(c =>
+        `<option value="${escapeHtml(c.codigo)}">${escapeHtml(etiquetaTurno(c))} • ${escapeHtml(c.codigo)} — ${escapeHtml(c.paciente)} (${escapeHtml(c.fecha)} ${escapeHtml(c.hora)})</option>`
+      ).join('');
+      if (prevCod && pendientes.some(c => c.codigo === prevCod)) {
+        sel.value = prevCod;
+      } else {
+        sel.selectedIndex = 0;
+      }
     }
-    sincronizarEditorConCita();
     await cargarHorariosAdmin();
   }
 
@@ -5392,7 +5400,12 @@ DUENO_HTML_PAGE = r"""<!DOCTYPE html>
         <button type="button" class="btn-outline" style="padding:0.35rem 0.7rem; font-size:0.78rem;" data-url="${encodeURIComponent(urlRecetaPaciente)}" onclick="copiarTextoLimpio(decodeURIComponent(this.dataset.url), this, 'Copiar Enlace Receta')">Copiar Enlace Receta</button>
       </div>
     `;
-    envioBox.style.display = 'block';
+   envioBox.style.display = 'block';
+
+    const selTurno = document.getElementById('adminSelectCita');
+    if (selTurno && ['Atendida', 'No asistió', 'Cancelada'].includes(estado)) {
+      selTurno.value = '';
+    }
 
     await cargarPanelDueno();
   }
