@@ -160,7 +160,7 @@ HORAS_MINIMAS_CANCELACION = 12
 MODOS_HORARIO_VALIDOS = {"rango", "jornada_regular", "manana", "tarde", "cerrado"}
 ESTADOS_VALIDOS = {"Confirmada", "Atendida", "No asistió", "Cancelada"}
 
-ADMIN_USER = os.environ.get("ADMIN_USER", "aparrales818@gmail.com").strip()
+ADMIN_USER = os.environ.get("ADMIN_USER", "aparrales758").strip()
 _ADMIN_RAW_PASS = os.environ.get("ADMIN_PASS", "Antho758")
 ADMIN_PASS_HASH = hashlib.sha256(_ADMIN_RAW_PASS.encode("utf-8")).hexdigest()
 
