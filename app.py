@@ -4520,12 +4520,11 @@ DUENO_HTML_PAGE = r"""<!DOCTYPE html>
     const msgBox = document.getElementById('msgHorarios');
     msgBox.style.display = 'none';
 
-    if (!fechasMarcadasSemana.length) {
-      msgBox.className = 'alert-err';
-      msgBox.textContent = 'Selecciona al menos un día en la fila de la semana (por ejemplo Lun 12).';
-      msgBox.style.display = 'block';
-      return;
-    }
+    const fechasParaGuardar = fechasMarcadasSemana.length
+      ? fechasMarcadasSemana
+      : Array.from(document.querySelectorAll('#filaSemana [data-fecha], .dia-semana[data-fecha]'))
+          .map((el) => el.dataset.fecha)
+          .filter(Boolean);
 
     const modo = document.getElementById('regSemModo').value;
     const hora_inicio = document.getElementById('regSemIni').value;
@@ -4535,13 +4534,14 @@ DUENO_HTML_PAGE = r"""<!DOCTYPE html>
 
     const res = await fetch('/api/admin/horarios', {
       method: 'POST',
+      
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${tokenDueno}`
       },
       body: JSON.stringify({
         tipo: 'fechas_lote',
-        fechas: fechasMarcadasSemana.slice(),
+        fechas: fechasParaGuardar.slice(),
         modo,
         hora_inicio,
         hora_fin,
