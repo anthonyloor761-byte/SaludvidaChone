@@ -930,6 +930,43 @@ def crear_respaldo_db() -> str:
         shutil.copy2(DB_PATH, destino)
     return nombre_archivo
 
+def restaurar_db_desde_bytes(data_bytes: bytes):
+    if not data_bytes or len(data_bytes) < 100:
+        raise ValueError("El archivo de respaldo está vacío o corrupto.")
+    if not data_bytes.startswith(b"SQLite format 3\x00"):
+        raise ValueError("El archivo seleccionado no es una base de datos SQLite válida.")
+
+    db_parent = os.path.dirname(os.path.abspath(DB_PATH))
+    os.makedirs(db_parent, exist_ok=True)
+    temp_path = f"{DB_PATH}.restore_tmp"
+
+    with open(temp_path, "wb") as f:
+        f.write(data_bytes)
+
+    try:
+        with sqlite3.connect(temp_path) as check_conn:
+            res = check_conn.execute("PRAGMA integrity_check;").fetchone()
+            if not res or str(res[0]).lower() != "ok":
+                raise ValueError("La base de datos de respaldo falló la verificación de integridad.")
+
+        for suffix in ("-wal", "-shm", "-journal"):
+            aux_file = f"{DB_PATH}{suffix}"
+            if os.path.isfile(aux_file):
+                try:
+                    os.remove(aux_file)
+                except OSError:
+                    pass
+
+        shutil.move(temp_path, DB_PATH)
+    finally:
+        if os.path.isfile(temp_path):
+            try:
+                os.remove(temp_path)
+            except OSError:
+                pass
+
+    init_db()
+
 
 def _hash_pass(password: str) -> str:
     return hashlib.sha256((password or "").encode("utf-8")).hexdigest()
@@ -3344,6 +3381,8 @@ DUENO_HTML_PAGE = r"""<!DOCTYPE html>
           <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
             <button type="button" class="btn-outline" id="btnToggleCajaSecreta" onclick="alternarPestanaCaja()">Ingresos y Pagos</button>
             <button type="button" class="btn-secondary" onclick="respaldarBaseDatos()">Respaldar Base de Datos</button>
+            <button type="button" class="btn-outline" onclick="document.getElementById('inpRestaurarDb').click()">Restaurar Respaldo</button>
+            <input type="file" id="inpRestaurarDb" accept=".db,.sqlite,.sqlite3" style="display:none;" onchange="subirYRestaurarDb(this)" />
             <button type="button" class="btn-outline" onclick="cargarPanelDueno()">Actualizar Citas</button>
           </div>
         </div>
@@ -5382,7 +5421,7 @@ DUENO_HTML_PAGE = r"""<!DOCTYPE html>
     await cargarPanelDueno();
   }
 
-  async function respaldarBaseDatos() {
+ async function respaldarBaseDatos() {
     const msgBox = document.getElementById('msgRespaldo');
     msgBox.style.display = 'none';
     const res = await fetch('/api/admin/respaldar', {
@@ -5390,15 +5429,65 @@ DUENO_HTML_PAGE = r"""<!DOCTYPE html>
       headers: { 'Authorization': `Bearer ${tokenDueno}` }
     });
     const out = await res.json();
-    if (res.ok && out.ok) {
-      msgBox.className = 'alert-ok';
-      msgBox.textContent = `Respaldo SQLite creado en servidor: ${out.archivo}`;
-      msgBox.style.display = 'block';
-    } else {
+    if (!res.ok || !out.ok) {
       msgBox.className = 'alert-err';
       msgBox.textContent = out.error || 'No se pudo generar el respaldo.';
       msgBox.style.display = 'block';
+      return;
     }
+    const dlRes = await fetch(`/api/admin/descargar-respaldo?archivo=${encodeURIComponent(out.archivo)}`, {
+      headers: { 'Authorization': `Bearer ${tokenDueno}` }
+    });
+    if (dlRes.ok) {
+      const blob = await dlRes.blob();
+      const urlBlob = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = urlBlob;
+      a.download = out.archivo;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(urlBlob), 2000);
+    }
+    msgBox.className = 'alert-ok';
+    msgBox.textContent = `Respaldo generado y descargado: ${out.archivo}`;
+    msgBox.style.display = 'block';
+  }
+
+  async function subirYRestaurarDb(input) {
+    const archivo = input.files && input.files[0];
+    input.value = '';
+    if (!archivo) return;
+
+    const msgBox = document.getElementById('msgRespaldo');
+    msgBox.style.display = 'none';
+
+    if (!confirm(`¿Restaurar la base de datos con "${archivo.name}"? Esto reemplazará los datos actuales en el servidor.`)) {
+      return;
+    }
+
+    const buffer = await archivo.arrayBuffer();
+    const res = await fetch('/api/admin/restaurar', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'Authorization': `Bearer ${tokenDueno}`
+      },
+      body: buffer
+    });
+    const out = await res.json();
+    if (!res.ok || !out.ok) {
+      msgBox.className = 'alert-err';
+      msgBox.textContent = out.error || 'No se pudo restaurar el respaldo.';
+      msgBox.style.display = 'block';
+      return;
+    }
+
+    msgBox.className = 'alert-ok';
+    msgBox.textContent = 'Base de datos restaurada correctamente. Recargando citas...';
+    msgBox.style.display = 'block';
+    await cargarPanelDueno();
+  }
   }
 
   document.addEventListener('visibilitychange', () => {
@@ -5636,13 +5725,60 @@ class ConsultorioHandler(BaseHTTPRequestHandler):
             self._send_json(_obtener_todas_reglas())
             return
 
-        self._send_json({"error": "Ruta no encontrada"}, status=404)
+        if path == "/api/admin/descargar-respaldo":
+            if not _verificar_token(self.headers):
+                self._send_json({"error": "No autorizado"}, status=401)
+                return
+            nombre_archivo = _sanitizar_slug(qs.get("archivo", [""])[0])
+            if not nombre_archivo:
+                nombre_archivo = crear_respaldo_db()
+            ruta_archivo = os.path.abspath(os.path.join(BACKUP_DIR, nombre_archivo))
+            carpeta_base = os.path.abspath(BACKUP_DIR)
+            if not ruta_archivo.startswith(carpeta_base + os.sep) or not os.path.isfile(ruta_archivo):
+                self._send_json({"error": "Archivo de respaldo no encontrado."}, status=404)
+                return
+            with open(ruta_archivo, "rb") as f:
+                contenido = f.read()
+            self.send_response(200)
+            self._set_common_headers("application/x-sqlite3", len(contenido))
+            self.send_header("Content-Disposition", f'attachment; filename="{nombre_archivo}"')
+            self.end_headers()
+            self.wfile.write(contenido)
+            return
+            
+            self._send_json({"error": "Ruta no encontrada"}, status=404)
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
-        try:
+        if path == "/api/admin/restaurar":
+            if not _verificar_token(self.headers):
+                self._send_json({"error": "No autorizado"}, status=401)
+                return
+            raw_len = self.headers.get("Content-Length", "0")
+            try:
+                length = int(raw_len)
+            except ValueError:
+                self._send_json({"error": "Content-Length inválido"}, status=400)
+                return
+            max_db_bytes = 25 * 1024 * 1024
+            if length <= 0 or length > max_db_bytes:
+                self._send_json({"error": "Tamaño de archivo de respaldo no válido."}, status=400)
+                return
+            db_bytes = self.rfile.read(length)
+            try:
+                restaurar_db_desde_bytes(db_bytes)
+            except ValueError as exc:
+                self._send_json({"error": str(exc)}, status=400)
+                return
+            except Exception as exc:
+                self._send_json({"error": f"No se pudo restaurar la base de datos: {exc}"}, status=500)
+                return
+            self._send_json({"ok": True, "mensaje": "Base de datos restaurada correctamente."})
+            return
+            
+            try:
             data = self._read_json_body()
         except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
             self._send_json({"error": str(exc) or "JSON inválido"}, status=400)
