@@ -5778,7 +5778,7 @@ class ConsultorioHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": True, "mensaje": "Base de datos restaurada correctamente."})
             return
             
-            try:
+           try:
             data = self._read_json_body()
         except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
             self._send_json({"error": str(exc) or "JSON inválido"}, status=400)
