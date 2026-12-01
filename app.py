@@ -5488,7 +5488,7 @@ DUENO_HTML_PAGE = r"""<!DOCTYPE html>
     msgBox.style.display = 'block';
     await cargarPanelDueno();
   }
-  }
+  
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
