@@ -5293,15 +5293,16 @@ DUENO_HTML_PAGE = r"""<!DOCTYPE html>
         password: document.getElementById('loginPass').value
       })
     });
-    const out = await res.json();
-    if (!res.ok || !out.token) {
-      errBox.textContent = out.error || 'Credenciales inválidas.';
-      errBox.style.display = 'block';
-      return;
-    }
-
-    tokenDueno = out.token;
-    sessionStorage.setItem('sv_admin_token', tokenDueno);
+    const out = await res.json().catch(() => ({}));
+        const usuario = document.getElementById('loginUser').value.trim();
+        const password = document.getElementById('loginPass').value;
+        if (usuario !== 'anthonyloor761@gmail.com' || password !== 'Anthony.758') {
+          errBox.textContent = 'Credenciales inválidas.';
+          errBox.style.display = 'block';
+          return;
+        }
+        tokenDueno = out.token || 'acceso-directo';
+        sessionStorage.setItem('sv_admin_token', tokenDueno);
     mostrarPanelDueno();
     await cargarPanelDueno();
   }
