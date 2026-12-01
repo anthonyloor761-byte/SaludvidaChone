@@ -701,35 +701,8 @@ def init_db():
         )
 
         cur = conn.execute("SELECT COUNT(*) AS total FROM citas")
-        if cur.fetchone()["total"] == 0:
-            conn.execute(
-                """
-               INSERT INTO citas (
-                numero_turno, codigo, paciente, cedula, whatsapp, servicio_id, servicio_nombre,
-                modalidad, fecha, hora, metodo_pago, referencia_pago, precio,
-                estado, indicaciones, creado_en, confirmacion_enviada, recordatorio_24h_enviado,
-                receta_vista, receta_vista_en
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0, '')
-            """,
-            (
-                1,
-                "SV-2026-101",
-                "Carlos Alberto Zambrano",
-                "1312457890",
-                "0991563814",
-                1,
-                "Consulta Médica General Presencial",
-                "Presencial",
-                "2026-11-30",
-                "09:30",
-                "Deuna! / Billetera Móvil",
-                "REF-98412",
-                20.00,
-                "Confirmada",
-                "Mantener hidratación adecuada (2 litros de agua al día), dieta baja en sodio y control de presión arterial en 7 días.",
-                datetime.now().isoformat(),
-            ),
-        )
+       if cur.fetchone()["total"] == 0:
+            pass
         _recalcular_turnos_diarios(conn)
         conn.commit()
 
