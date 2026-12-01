@@ -284,10 +284,16 @@ def _generar_slots_regla(
     if m_fin < m_ini or m_ini < 0 or m_fin >= 24 * 60:
         return []
 
+    # Bloqueo de almuerzo: excluye 12:00 y 12:30 (de 12:00 hasta antes de las 13:00)
+    m_alm_ini = _hora_a_minutos("12:00")
+    m_alm_fin = _hora_a_minutos("13:00")
+
     slots = []
     actual = m_ini
     while actual <= m_fin:
-        slots.append(_minutos_a_hora(actual))
+        en_almuerzo = (modo == "rango") and (m_alm_ini <= actual < m_alm_fin)
+        if not en_almuerzo:
+            slots.append(_minutos_a_hora(actual))
         actual += paso
     return slots
 
@@ -3647,7 +3653,7 @@ DUENO_HTML_PAGE = r"""<!DOCTYPE html>
                   <select id="regSemModo" onchange="onCambiarModoSemana()">
                     <option value="rango">Jornada regular / Rango</option>
                     <option value="manana">Solo mañana (hasta 12:00)</option>
-                    <option value="tarde">Solo tarde (desde 12:00)</option>
+                    <option value="tarde">Solo tarde (desde 13:00)</option>
                     <option value="cerrado">No atiende esos días</option>
                   </select>
                 </div>
@@ -6297,8 +6303,8 @@ class ConsultorioHandler(BaseHTTPRequestHandler):
 
             modo, ini, fin, motivo, intervalo = _normalizar_regla(
                 str(data.get("modo", "rango")),
-                str(data.get("hora_inicio", "08:30")),
-                str(data.get("hora_fin", "17:30")),
+                str(data.get("hora_inicio", "08:00")),
+                str(data.get("hora_fin", "17:00")),
                 str(data.get("motivo", "")),
                 data.get("intervalo_minutos", 30),
             )
