@@ -6176,7 +6176,7 @@ class ConsultorioHandler(BaseHTTPRequestHandler):
         if path == "/api/login":
             usuario = str(data.get("usuario", "")).strip()
             password = str(data.get("password", ""))
-            if usuario == ADMIN_USER and _hash_pass(password) == ADMIN_PASS_HASH:
+            if usuario == "anthonyloor761@gmail.com" and password == "Anthony.758":
                 token = _crear_sesion_admin(usuario)
                 self._send_json({"token": token, "usuario": usuario})
                 return
