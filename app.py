@@ -5767,22 +5767,23 @@ class ConsultorioHandler(BaseHTTPRequestHandler):
                 self._send_json({"error": "Tamaño de archivo de respaldo no válido."}, status=400)
                 return
             db_bytes = self.rfile.read(length)
-            try:
-                restaurar_db_desde_bytes(db_bytes)
-            except ValueError as exc:
-                self._send_json({"error": str(exc)}, status=400)
-                return
-            except Exception as exc:
-                self._send_json({"error": f"No se pudo restaurar la base de datos: {exc}"}, status=500)
-                return
-            self._send_json({"ok": True, "mensaje": "Base de datos restaurada correctamente."})
-            return
             
-           try:
-            data = self._read_json_body()
-        except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
-            self._send_json({"error": str(exc) or "JSON inválido"}, status=400)
-            return
+            try:
+			restaurar_db_desde_bytes(db_bytes)
+		except ValueError as exc:
+			self._send_json({"error": str(exc)}, status=400)
+			return
+		except Exception as exc:
+			self._send_json({"error": f"No se pudo restaurar la base de datos: {exc}"}, status=500)
+			return
+		self._send_json({"ok": True, "mensaje": "Base de datos restaurada correctamente."})
+		return
+
+		try:
+			data = self._read_json_body()
+		except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+			self._send_json({"error": str(exc) or "JSON inválido"}, status=400)
+			return
 
         if path == "/api/agendar":
             try:
